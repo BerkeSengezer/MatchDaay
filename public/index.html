@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MatchDay</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#matches">
+        <span class="brand-mark" aria-hidden="true">
+          <span class="brand-ball"><i></i><i></i><i></i><i></i><i></i></span>
+        </span>
+        MatchDay
+      </a>
+      <button id="logout" class="quiet" hidden>Çıkış yap</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <p id="message" role="status" aria-live="polite" hidden></p>
+    <section id="access" hidden>
+      <h1>Hadi Maça</h1>
+      <div class="columns">
+        <form id="login" class="panel">
+          <h2>Giriş yap</h2>
+          <label>E-posta <input name="email" type="email" autocomplete="email" required></label>
+          <label>Parola <input name="password" type="password" autocomplete="current-password" required></label>
+          <button>Giriş yap</button>
+        </form>
+        <form id="register" class="panel">
+          <h2>Hesap oluştur</h2>
+          <label>Ad <input name="name" autocomplete="name" maxlength="80" required></label>
+          <label>E-posta <input name="email" type="email" autocomplete="email" required></label>
+          <label>Parola <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
+          <label>Birincil pozisyon <select name="primaryPosition" required data-position></select></label>
+          <label>İkincil pozisyon <select name="secondaryPosition" data-position data-optional></select></label>
+          <button>Hesap oluştur</button>
+        </form>
+      </div>
+    </section>
+    <section id="dashboard" hidden>
+      <h1>Hesabım</h1>
+      <p>Oturum açık.</p>
+    </section>
+  </main>
+</body>
+</html>
