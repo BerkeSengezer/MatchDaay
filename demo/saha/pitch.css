@@ -1,0 +1,9 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f6f7f1; color: #192622; font: 1rem system-ui, sans-serif; }
+main { width: min(100% - 2rem, 52rem); margin: 2rem auto; }
+.pitch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; background: #38713a; color: white; padding: .75rem; border-radius: .6rem; }
+.team { border: 1px solid #a8c6b8; border-radius: .3rem; padding: .5rem; }
+.team h2 { text-align: center; font-size: 1rem; margin: 0 0 1rem; }
+.line { display: flex; justify-content: center; gap: .3rem; margin-block: .4rem; }
+.slot { min-width: 0; flex: 0 1 5.5rem; min-height: 3rem; border: 1px solid #bed7ae; border-radius: .3rem; padding: .25rem; display: grid; place-content: center; text-align: center; overflow-wrap: anywhere; }
+@media (max-width: 30rem) { .pitch { grid-template-columns: 1fr; } }
