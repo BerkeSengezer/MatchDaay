@@ -15,15 +15,25 @@ let selectedSlot;
 
 function openPicker(slotKey, position) {
   selectedSlot = slotKey;
+  const occupied = assignments.has(slotKey);
+  select.disabled = occupied;
+  select.closest('label').hidden = occupied;
+  document.getElementById('clear-slot').hidden = !occupied;
+  document.getElementById('save-slot').hidden = occupied;
   const assigned = new Set(assignments.values());
   const available = samplePlayers.filter(player => !assigned.has(player.id));
   select.replaceChildren(new Option('Oyuncu seçin', ''));
   for (const player of available) select.append(new Option(player.name, player.id));
-  document.getElementById('pick-title').textContent = position + ' için oyuncu seç';
+  document.getElementById('pick-title').textContent = occupied ? 'Atamayı kaldır' : position + ' için oyuncu seç';
   dialog.showModal();
 }
 
 document.getElementById('close-picker').addEventListener('click', () => dialog.close());
+document.getElementById('clear-slot').addEventListener('click', () => {
+  assignments.delete(selectedSlot);
+  dialog.close();
+  renderPitch();
+});
 document.getElementById('pick-form').addEventListener('submit', event => {
   event.preventDefault();
   if (!select.value) return;
@@ -52,7 +62,6 @@ function renderPitch() {
         slot.className = 'slot';
         slot.textContent = player ? position + ' · ' + player.name : position;
         slot.setAttribute('aria-label', 'Takım ' + team + ' · ' + (player?.name || position));
-        slot.disabled = Boolean(player);
         slot.addEventListener('click', () => openPicker(slotKey, position));
         row.append(slot);
       }
