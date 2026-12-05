@@ -12,5 +12,15 @@
     <h1>Saha önizlemesi</h1>
     <div class="pitch" id="pitch"></div>
   </main>
+  <dialog id="pick-dialog" aria-labelledby="pick-title">
+    <form id="pick-form">
+      <h2 id="pick-title">Oyuncu seç</h2>
+      <label>Oyuncu <select id="player" required></select></label>
+      <div class="actions">
+        <button type="button" id="close-picker">Vazgeç</button>
+        <button>Oyuncuyu ata</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

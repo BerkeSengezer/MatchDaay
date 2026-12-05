@@ -2,6 +2,35 @@
 
 const formation = [['GK'], ['DEF', 'DEF'], ['MID', 'MID', 'MID'], ['FWD']];
 const pitch = document.getElementById('pitch');
+const samplePlayers = [
+  { id: '1', name: 'Deniz', primary: 'DEF', secondary: 'MID' },
+  { id: '2', name: 'Ece', primary: 'MID', secondary: 'DEF' },
+  { id: '3', name: 'Can', primary: 'FWD', secondary: 'DEF' },
+  { id: '4', name: 'Elif', primary: 'GK', secondary: 'MID' },
+];
+const assignments = new Map();
+const dialog = document.getElementById('pick-dialog');
+const select = document.getElementById('player');
+let selectedSlot;
+
+function openPicker(slotKey, position) {
+  selectedSlot = slotKey;
+  const assigned = new Set(assignments.values());
+  const available = samplePlayers.filter(player => !assigned.has(player.id));
+  select.replaceChildren(new Option('Oyuncu seçin', ''));
+  for (const player of available) select.append(new Option(player.name, player.id));
+  document.getElementById('pick-title').textContent = position + ' için oyuncu seç';
+  dialog.showModal();
+}
+
+document.getElementById('close-picker').addEventListener('click', () => dialog.close());
+document.getElementById('pick-form').addEventListener('submit', event => {
+  event.preventDefault();
+  if (!select.value) return;
+  assignments.set(selectedSlot, select.value);
+  dialog.close();
+  renderPitch();
+});
 
 function renderPitch() {
   pitch.replaceChildren();
@@ -11,13 +40,20 @@ function renderPitch() {
     const heading = document.createElement('h2');
     heading.textContent = 'Takım ' + team;
     section.append(heading);
+    let slotIndex = 0;
     for (const positions of formation) {
       const row = document.createElement('div');
       row.className = 'line';
       for (const position of positions) {
-        const slot = document.createElement('div');
+        const slotKey = team + '-' + slotIndex++;
+        const player = samplePlayers.find(candidate => candidate.id === assignments.get(slotKey));
+        const slot = document.createElement('button');
+        slot.type = 'button';
         slot.className = 'slot';
-        slot.textContent = position;
+        slot.textContent = player ? position + ' · ' + player.name : position;
+        slot.setAttribute('aria-label', 'Takım ' + team + ' · ' + (player?.name || position));
+        slot.disabled = Boolean(player);
+        slot.addEventListener('click', () => openPicker(slotKey, position));
         row.append(slot);
       }
       section.append(row);

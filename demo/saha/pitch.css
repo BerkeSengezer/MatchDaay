@@ -7,3 +7,11 @@ main { width: min(100% - 2rem, 52rem); margin: 2rem auto; }
 .line { display: flex; justify-content: center; gap: .3rem; margin-block: .4rem; }
 .slot { min-width: 0; flex: 0 1 5.5rem; min-height: 3rem; border: 1px solid #bed7ae; border-radius: .3rem; padding: .25rem; display: grid; place-content: center; text-align: center; overflow-wrap: anywhere; }
 @media (max-width: 30rem) { .pitch { grid-template-columns: 1fr; } }
+
+button.slot { font: inherit; color: inherit; background: transparent; cursor: pointer; }
+button.slot:disabled { opacity: .8; cursor: default; }
+button.slot:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+dialog { width: min(24rem, 100% - 2rem); border: 1px solid #bed7ae; border-radius: .6rem; }
+dialog form { display: grid; gap: 1rem; }
+dialog h2 { margin: 0; }
+.actions { display: flex; gap: .5rem; justify-content: end; }
