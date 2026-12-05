@@ -59,6 +59,12 @@ function showSection(id) {
   byId('logout').hidden = !user;
 }
 
+function syncProfile() {
+  const profile = byId('profile').elements;
+  profile.namedItem('primaryPosition').value = user.primaryPosition;
+  profile.namedItem('secondaryPosition').value = user.secondaryPosition || '';
+}
+
 for (const select of document.querySelectorAll('[data-position]')) {
   select.append(new Option(select.hasAttribute('data-optional') ? 'Yok' : 'Pozisyon seçin', ''));
   for (const [value, label] of Object.entries(positions)) select.append(new Option(label, value));
@@ -69,6 +75,7 @@ for (const action of ['login', 'register']) {
     await api('/' + action, 'POST', data);
     user = await api('/me');
     form.reset();
+    syncProfile();
     showSection('dashboard');
   });
 }
@@ -81,12 +88,18 @@ byId('logout').addEventListener('click', event => {
   });
 });
 
+bindForm('profile', async data => {
+  user = await api('/me/positions', 'PATCH', data);
+  syncProfile();
+  showMessage('Pozisyon tercihlerin kaydedildi.');
+});
 async function start() {
   try {
     user = await api('/me');
   } catch (error) {
     if (error.status !== 401) throw error;
   }
+  if (user) syncProfile();
   showSection(user ? 'dashboard' : 'access');
 }
 start().catch(error => showMessage(error.message, true));

@@ -100,6 +100,12 @@ function accounts(app, db) {
     res.json({ ok: true });
   });
   app.get('/api/me', requireUser, (req, res) => res.json(req.user));
+  app.patch('/api/me/positions', requireUser, (req, res) => {
+    const [primary, secondary] = preferences(req.body);
+    db.prepare('UPDATE users SET primary_position = ?, secondary_position = ? WHERE id = ?')
+      .run(primary, secondary, req.user.id);
+    res.json({ ...req.user, primaryPosition: primary, secondaryPosition: secondary });
+  });
   return requireUser;
 }
 

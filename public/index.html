@@ -42,8 +42,13 @@
       </div>
     </section>
     <section id="dashboard" hidden>
-      <h1>Hesabım</h1>
-      <p>Oturum açık.</p>
+      <h1>Profil</h1>
+          <form id="profile" class="panel">
+            <h2>Pozisyon tercihlerim</h2>
+            <label>Birincil pozisyon <select name="primaryPosition" required data-position></select></label>
+            <label>İkincil pozisyon <select name="secondaryPosition" data-position data-optional></select></label>
+            <button class="quiet">Kaydet</button>
+          </form>
     </section>
   </main>
 </body>
