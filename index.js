@@ -2,6 +2,7 @@ const express = require('express');
 const { resolve } = require('node:path');
 const { openDatabase } = require('./database');
 const { accounts } = require('./accounts');
+const { matches } = require('./matches');
 
 const app = express();
 const db = openDatabase(process.env.MATCHDAY_DB || resolve(__dirname, 'matchday.sqlite'));
@@ -19,7 +20,8 @@ app.use('/api', express.json(), (req, res, next) => {
   }
   next();
 });
-accounts(app, db);
+const requireUser = accounts(app, db);
+matches(app, db, requireUser);
 app.use(express.static(resolve(__dirname, 'public')));
 app.use('/api', (req, res) => res.status(404).json({ error: 'Adres bulunamadı.' }));
 app.use((error, req, res, next) => {

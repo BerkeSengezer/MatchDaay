@@ -10,4 +10,6 @@ npm start
 Uygulamayı [localhost:3000](http://localhost:3000) üzerinden açın.
 Varsayılan yerel veritabanı `matchday.sqlite` Git tarafından izlenmez.
 
-Hesap oluşturabilir, giriş yapabilir ve pozisyon tercihlerini düzenleyebilirsiniz.
+Kayıt olduktan sonra maç oluşturabilir, maç ayrıntılarını açabilir ve
+davet kodunu kopyalayabilirsiniz. Saha ücreti girilirse tahmini oyuncu payı
+14 kişilik kadro üzerinden hesaplanır.

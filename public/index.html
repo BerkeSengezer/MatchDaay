@@ -42,14 +42,31 @@
       </div>
     </section>
     <section id="dashboard" hidden>
-      <h1>Profil</h1>
+      <h1>Maçlarım</h1>
+      <ul id="list" class="match-list"></ul>
+      <div class="columns">
+        <form id="create" class="panel">
+          <h2>Maç oluştur</h2>
+          <label>Saha <input name="venue" maxlength="120" required></label>
+          <div class="columns">
+            <label>Tarih <input name="date" type="date" required></label>
+            <label>Saat <input name="time" type="time" required></label>
+          </div>
+          <label>Saha ücreti (TL, isteğe bağlı) <input name="fee" type="number" min="0" step="0.01"></label>
+          <label class="checkbox"><input name="play" type="checkbox" checked> Maçta oynayacağım</label>
+          <button>Maç oluştur</button>
+        </form>
+        <div class="stack">
           <form id="profile" class="panel">
             <h2>Pozisyon tercihlerim</h2>
             <label>Birincil pozisyon <select name="primaryPosition" required data-position></select></label>
             <label>İkincil pozisyon <select name="secondaryPosition" data-position data-optional></select></label>
             <button class="quiet">Kaydet</button>
           </form>
+        </div>
+      </div>
     </section>
+    <section id="details" hidden></section>
   </main>
 </body>
 </html>

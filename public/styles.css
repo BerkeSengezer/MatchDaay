@@ -13,7 +13,7 @@ body { margin: 0; }
 a { color: var(--green); }
 .wrap { width: min(100% - 2rem, 70rem); margin-inline: auto; }
 .top { border-bottom: 1px solid var(--line); background: white; }
-.top .wrap {
+.top .wrap, .actions, .match-head, .match-list a {
   display: flex; align-items: center; justify-content: space-between; gap: .75rem;
 }
 .top .wrap { min-height: 4rem; }
@@ -62,13 +62,30 @@ input[type="checkbox"] { min-height: auto; }
 button { background: var(--green); color: white; border-color: var(--green); font-weight: 650; cursor: pointer; }
 form > button { justify-self: start; }
 button.quiet { background: white; color: var(--ink); border-color: var(--line); }
-button.danger { background: #8b3a30; border-color: #8b3a30; }
-button.quiet.danger-link { color: #8b3a30; }
 button:hover:not(:disabled) { filter: brightness(.94); }
 button:disabled { cursor: default; opacity: .65; }
 :focus-visible { outline: 3px solid #16715d; outline-offset: 3px; }
 #message { padding: .75rem 1rem; background: #e2efe7; border-left: 4px solid var(--green); }
 #message.error { background: #fff0e9; border-color: #a74a2f; }
+.match-list { padding: 0; margin: 0 0 1.25rem; list-style: none; }
+.match-list li { border-bottom: 1px solid var(--line); }
+.match-list a { padding: .8rem 0; text-decoration: none; }
+.match-list a:hover { text-decoration: underline; }
+.match-list small { color: #46594f; }
+.match-head { align-items: start; flex-wrap: wrap; margin-top: 1rem; }
+.match-head h1 { margin-bottom: .35rem; overflow-wrap: anywhere; }
+.match-head p { margin: 0; }
+.metadata { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.25rem; margin: 1rem 0; }
+.metadata span { background: #e7eee5; border-radius: .3rem; padding: .35rem .65rem; }
+.invite { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.copy-invite { min-height: 2rem; padding: .25rem .55rem; font-size: .85rem; }
+.roster { margin: 0; padding-left: 1.4rem; }
+.roster li { padding-block: .25rem; overflow-wrap: anywhere; }
+.roster-entry { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2rem; }
+dialog { max-width: min(34rem, 100% - 2rem); width: 100%; }
+dialog::backdrop { background: #142923a8; }
+dialog p { margin: 0; }
 @media (max-width: 44rem) {
   .columns { grid-template-columns: 1fr; }
+  .match-list a { align-items: start; flex-direction: column; gap: .25rem; }
 }

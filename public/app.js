@@ -2,7 +2,10 @@
 
 const byId = id => document.getElementById(id);
 const positions = { GK: 'Kaleci', DEF: 'Defans', MID: 'Orta saha', FWD: 'Forvet' };
+const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
+const dateFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long' });
 let user;
+let routeVersion = 0;
 
 function el(tag, text, className) {
   const node = document.createElement(tag);
@@ -30,6 +33,13 @@ async function perform(control, run, dialog) {
   }
 }
 
+function button(text, run, className) {
+  const node = el('button', text, className);
+  node.type = 'button';
+  node.addEventListener('click', () => perform(node, run));
+  return node;
+}
+
 async function api(path, method = 'GET', data = {}) {
   const options = method === 'GET' ? {} : {
     method,
@@ -55,8 +65,12 @@ function bindForm(id, handler) {
 }
 
 function showSection(id) {
-  for (const section of ['access', 'dashboard']) byId(section).hidden = section !== id;
+  for (const section of ['access', 'dashboard', 'details']) byId(section).hidden = section !== id;
   byId('logout').hidden = !user;
+}
+
+function matchDate(match) {
+  return dateFormat.format(new Date(match.date + 'T12:00:00')) + ' · ' + match.time;
 }
 
 function syncProfile() {
@@ -65,9 +79,106 @@ function syncProfile() {
   profile.namedItem('secondaryPosition').value = user.secondaryPosition || '';
 }
 
+function renderList(matches) {
+  const list = byId('list');
+  list.replaceChildren();
+  if (!matches.length) list.append(el('li', 'Henüz maçın yok.'));
+  for (const match of matches) {
+    const item = el('li');
+    const link = el('a');
+    link.href = '#match/' + match.id;
+    const status = match.status === 'confirmed' ? 'Onaylı' : 'Organizatör';
+    link.append(el('strong', match.venue), el('small', matchDate(match) + ' · ' + status));
+    item.append(link);
+    list.append(item);
+  }
+}
+
+async function renderRoute() {
+  const request = ++routeVersion;
+  if (!user) {
+    showSection('access');
+    return;
+  }
+  const target = /^#match\/(\d+)$/.exec(location.hash);
+  if (target) {
+    const match = await api('/matches/' + target[1]);
+    if (request === routeVersion) renderMatch(match);
+  } else {
+    const matches = await api('/matches');
+    if (request !== routeVersion) return;
+    renderList(matches);
+    syncProfile();
+    showSection('dashboard');
+  }
+}
+
+async function navigate(hash) {
+  if (location.hash !== hash) history.pushState(null, '', hash);
+  await renderRoute();
+}
+
+function listPlayers(players, empty) {
+  if (!players.length) return el('p', empty);
+  const list = el('ol', undefined, 'roster');
+  for (const player of players) {
+    const row = el('li');
+    const entry = el('div', undefined, 'roster-entry');
+    entry.append(el('span', player.name));
+    row.append(entry);
+    list.append(row);
+  }
+  return list;
+}
+
+function renderMatch(match) {
+  const back = el('a', '← Maçlarım');
+  back.href = '#matches';
+  const heading = el('div', undefined, 'match-head');
+  const title = el('div');
+  title.append(el('h1', match.venue), el('p', matchDate(match)));
+  heading.append(title);
+
+  const confirmed = match.participants.filter(player => player.status === 'confirmed');
+  const metadata = el('div', undefined, 'metadata');
+  metadata.append(el('span', confirmed.length + ' oyuncu'));
+  if (match.shareCents != null) metadata.append(el('span', 'Tahmini pay: ' + money.format(match.shareCents / 100)));
+  if (match.inviteCode) {
+    const invite = el('div', undefined, 'invite');
+    const copy = button('Kopyala', async () => {
+      try {
+        await navigator.clipboard.writeText(match.inviteCode);
+      } catch {
+        throw new Error('Davet kodu kopyalanamadı. Kodu seçip elle kopyalayabilirsin.');
+      }
+      copy.textContent = 'Kopyalandı';
+    }, 'quiet copy-invite');
+    copy.setAttribute('aria-live', 'polite');
+    invite.append(el('span', 'Davet kodu: ' + match.inviteCode), copy);
+    metadata.append(invite);
+  }
+
+  const roster = el('div', undefined, 'panel stack');
+  roster.append(
+    el('h2', 'Onaylı kadro'),
+    listPlayers(confirmed, 'Kadro boş.'),
+  );
+  byId('details').replaceChildren(back, heading, metadata, roster);
+  showSection('details');
+}
+
 for (const select of document.querySelectorAll('[data-position]')) {
   select.append(new Option(select.hasAttribute('data-optional') ? 'Yok' : 'Pozisyon seçin', ''));
   for (const [value, label] of Object.entries(positions)) select.append(new Option(label, value));
+}
+
+for (const dialog of document.querySelectorAll('dialog')) {
+  const message = el('p');
+  message.dataset.message = '';
+  message.setAttribute('role', 'status');
+  message.hidden = true;
+  dialog.querySelector('h2').after(message);
+  dialog.querySelector('[data-close]').addEventListener('click', () => dialog.close());
 }
 
 for (const action of ['login', 'register']) {
@@ -75,8 +186,7 @@ for (const action of ['login', 'register']) {
     await api('/' + action, 'POST', data);
     user = await api('/me');
     form.reset();
-    syncProfile();
-    showSection('dashboard');
+    await navigate('#matches');
   });
 }
 
@@ -84,22 +194,49 @@ byId('logout').addEventListener('click', event => {
   void perform(event.currentTarget, async () => {
     await api('/logout', 'POST');
     user = undefined;
-    showSection('access');
+    await navigate('#matches');
   });
 });
 
+bindForm('create', async ({ date, time, venue, fee, play }, form) => {
+  const match = await api('/matches', 'POST', {
+    date, time, venue, feeCents: fee ? Math.round(Number(fee) * 100) : null, play: Boolean(play),
+  });
+  form.reset();
+  await navigate('#match/' + match.id);
+});
 bindForm('profile', async data => {
   user = await api('/me/positions', 'PATCH', data);
   syncProfile();
   showMessage('Pozisyon tercihlerin kaydedildi.');
 });
+window.addEventListener('hashchange', () => {
+  showMessage('');
+  renderRoute().catch(async error => {
+    try {
+      if (user) await navigate('#matches');
+      showMessage(error.message, true);
+    } catch (routeError) {
+      showMessage(routeError.message, true);
+    }
+  });
+});
+
 async function start() {
   try {
     user = await api('/me');
   } catch (error) {
     if (error.status !== 401) throw error;
   }
-  if (user) syncProfile();
-  showSection(user ? 'dashboard' : 'access');
+  try {
+    await renderRoute();
+  } catch (error) {
+    if (user && [403, 404].includes(error.status)) {
+      await navigate('#matches');
+      showMessage(error.message, true);
+      return;
+    }
+    throw error;
+  }
 }
 start().catch(error => showMessage(error.message, true));

@@ -20,8 +20,36 @@ function openDatabase(filename) {
       user_id INTEGER NOT NULL REFERENCES users(id),
       expires_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS matches (
+      id INTEGER PRIMARY KEY,
+      organizer_id INTEGER NOT NULL REFERENCES users(id),
+      invite_code TEXT NOT NULL UNIQUE,
+      match_date TEXT NOT NULL,
+      match_time TEXT NOT NULL,
+      venue TEXT NOT NULL,
+      fee_cents INTEGER CHECK (fee_cents >= 0)
+    );
+    CREATE TABLE IF NOT EXISTS participants (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      match_id INTEGER NOT NULL REFERENCES matches(id),
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      status TEXT NOT NULL CHECK (status IN ('confirmed', 'waiting')),
+      UNIQUE (match_id, user_id)
+    );
   `);
   return db;
 }
 
-module.exports = { openDatabase };
+function transaction(db, work) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const result = work();
+    db.exec('COMMIT');
+    return result;
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
+}
+
+module.exports = { openDatabase, transaction };
