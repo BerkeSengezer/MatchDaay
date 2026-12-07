@@ -21,9 +21,14 @@ function openPicker(slotKey, position) {
   document.getElementById('clear-slot').hidden = !occupied;
   document.getElementById('save-slot').hidden = occupied;
   const assigned = new Set(assignments.values());
-  const available = samplePlayers.filter(player => !assigned.has(player.id));
+  const rank = player => player.primary === position ? 0 : player.secondary === position ? 1 : 2;
+  const available = samplePlayers.filter(player => !assigned.has(player.id))
+    .sort((a, b) => rank(a) - rank(b));
   select.replaceChildren(new Option('Oyuncu seçin', ''));
-  for (const player of available) select.append(new Option(player.name, player.id));
+  for (const player of available) {
+    const preference = rank(player) === 0 ? ' · Birincil tercih' : rank(player) === 1 ? ' · İkincil tercih' : '';
+    select.append(new Option(player.name + preference, player.id));
+  }
   document.getElementById('pick-title').textContent = occupied ? 'Atamayı kaldır' : position + ' için oyuncu seç';
   dialog.showModal();
 }
