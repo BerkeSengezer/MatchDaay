@@ -10,6 +10,10 @@ npm start
 Uygulamayı [localhost:3000](http://localhost:3000) üzerinden açın.
 Varsayılan yerel veritabanı `matchday.sqlite` Git tarafından izlenmez.
 
-Kayıt olduktan sonra maç oluşturabilir, maç ayrıntılarını açabilir ve
-davet kodunu kopyalayabilirsiniz. Saha ücreti girilirse tahmini oyuncu payı
-14 kişilik kadro üzerinden hesaplanır.
+Kayıt olduktan sonra maç oluşturabilir, davet kodunu kopyalayabilir ve başka
+bir hesapla maça katılabilirsiniz. Bir maçta ilk 14 oyuncu onaylı kadroya
+girer. Sonraki oyuncular bekleme listesine eklenir.
+
+Maç ayrıntısındaki `participants` listesi oyuncunun `id`, `name`,
+`primaryPosition`, `secondaryPosition` ve `status` alanlarını taşır.
+Saha entegrasyonu için `confirmed` oyuncuları kullanın.

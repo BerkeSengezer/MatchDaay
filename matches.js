@@ -2,7 +2,7 @@ const { randomBytes } = require('node:crypto');
 const { reject } = require('./accounts');
 const { transaction } = require('./database');
 
-const fullRosterSize = 14;
+const capacity = 14;
 
 function matches(app, db, requireUser) {
   function getMatch(id) {
@@ -10,6 +10,11 @@ function matches(app, db, requireUser) {
     const match = db.prepare('SELECT * FROM matches WHERE id = ?').get(id);
     if (!match) reject(404, 'Maç bulunamadı.');
     return match;
+  }
+
+  function confirmedCount(id) {
+    return db.prepare("SELECT count(*) AS count FROM participants WHERE match_id = ? AND status = 'confirmed'")
+      .get(id).count;
   }
 
   function detail(match, userId) {
@@ -25,7 +30,7 @@ function matches(app, db, requireUser) {
       time: match.match_time,
       venue: match.venue,
       feeCents: match.fee_cents,
-      shareCents: match.fee_cents === null ? null : Math.round(match.fee_cents / fullRosterSize),
+      shareCents: match.fee_cents === null ? null : Math.round(match.fee_cents / capacity),
       organizer: match.organizer_id === userId,
       inviteCode: match.organizer_id === userId ? match.invite_code : undefined,
       status: participants.find(player => player.id === userId)?.status || null,
@@ -74,12 +79,31 @@ function matches(app, db, requireUser) {
     res.status(201).json(detail(getMatch(String(id)), req.user.id));
   });
 
+  app.post('/api/matches/join', (req, res) => {
+    const code = typeof req.body.code === 'string' ? req.body.code.trim().toUpperCase() : '';
+    const match = transaction(db, () => {
+      const match = db.prepare('SELECT * FROM matches WHERE invite_code = ?').get(code);
+      if (!match) reject(404, 'Davet kodu bulunamadı.');
+      const existing = db.prepare('SELECT 1 FROM participants WHERE match_id = ? AND user_id = ?')
+        .get(match.id, req.user.id);
+      if (!existing) {
+        const status = confirmedCount(match.id) < capacity ? 'confirmed' : 'waiting';
+        db.prepare('INSERT INTO participants(match_id, user_id, status) VALUES (?, ?, ?)')
+          .run(match.id, req.user.id, status);
+      }
+      return match;
+    });
+    res.json(detail(match, req.user.id));
+  });
+
   app.get('/api/matches/:id', (req, res) => {
     const match = getMatch(req.params.id);
     const data = detail(match, req.user.id);
     if (!data.organizer && !data.status) reject(403, 'Bu maça erişiminiz yok.');
     res.json(data);
   });
+
+
 }
 
 module.exports = { matches };

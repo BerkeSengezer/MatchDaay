@@ -83,11 +83,12 @@ function renderList(matches) {
   const list = byId('list');
   list.replaceChildren();
   if (!matches.length) list.append(el('li', 'Henüz maçın yok.'));
+  const statuses = { confirmed: 'Onaylı', waiting: 'Bekleme listesinde' };
   for (const match of matches) {
     const item = el('li');
     const link = el('a');
     link.href = '#match/' + match.id;
-    const status = match.status === 'confirmed' ? 'Onaylı' : 'Organizatör';
+    const status = statuses[match.status] || 'Organizatör';
     link.append(el('strong', match.venue), el('small', matchDate(match) + ' · ' + status));
     item.append(link);
     list.append(item);
@@ -137,11 +138,15 @@ function renderMatch(match) {
   const heading = el('div', undefined, 'match-head');
   const title = el('div');
   title.append(el('h1', match.venue), el('p', matchDate(match)));
-  heading.append(title);
+  heading.append(title, button('Kadroyu yenile', renderRoute, 'quiet'));
 
   const confirmed = match.participants.filter(player => player.status === 'confirmed');
+  const waiting = match.participants.filter(player => player.status === 'waiting');
   const metadata = el('div', undefined, 'metadata');
-  metadata.append(el('span', confirmed.length + ' oyuncu'));
+  metadata.append(el('span', confirmed.length + '/14 oyuncu'));
+  if (match.status === 'waiting') {
+    metadata.append(el('span', 'Bekleme sırası: ' + (waiting.findIndex(player => player.id === user.id) + 1)));
+  }
   if (match.shareCents != null) metadata.append(el('span', 'Tahmini pay: ' + money.format(match.shareCents / 100)));
   if (match.inviteCode) {
     const invite = el('div', undefined, 'invite');
@@ -163,6 +168,12 @@ function renderMatch(match) {
     el('h2', 'Onaylı kadro'),
     listPlayers(confirmed, 'Kadro boş.'),
   );
+  roster.append(el('h2', 'Bekleme listesi'), listPlayers(waiting, 'Bekleyen oyuncu yok.'));
+  if (match.organizer && !match.status) {
+    roster.append(button('Maçta oyna', async () => {
+      renderMatch(await api('/matches/join', 'POST', { code: match.inviteCode }));
+    }, 'quiet'));
+  }
   byId('details').replaceChildren(back, heading, metadata, roster);
   showSection('details');
 }
@@ -202,6 +213,11 @@ bindForm('create', async ({ date, time, venue, fee, play }, form) => {
   const match = await api('/matches', 'POST', {
     date, time, venue, feeCents: fee ? Math.round(Number(fee) * 100) : null, play: Boolean(play),
   });
+  form.reset();
+  await navigate('#match/' + match.id);
+});
+bindForm('join', async ({ code }, form) => {
+  const match = await api('/matches/join', 'POST', { code });
   form.reset();
   await navigate('#match/' + match.id);
 });
