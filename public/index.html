@@ -73,5 +73,18 @@
     </section>
     <section id="details" hidden></section>
   </main>
+  <dialog id="remove-dialog" aria-labelledby="remove-title">
+    <form id="remove-form">
+      <h2 id="remove-title">Oyuncuyu maçtan çıkar</h2>
+      <p id="remove-description"></p>
+      <label id="replacement-label">Yerine geçecek oyuncu
+        <select id="replacement" name="replacement" required></select>
+      </label>
+      <div class="actions">
+        <button type="button" class="quiet" data-close>Vazgeç</button>
+        <button class="danger">Oyuncuyu çıkar</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

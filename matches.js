@@ -12,9 +12,29 @@ function matches(app, db, requireUser) {
     return match;
   }
 
+  function requireOrganizer(match, userId) {
+    if (match.organizer_id !== userId) reject(403, 'Bu işlem organizatöre ait.');
+  }
+
   function confirmedCount(id) {
     return db.prepare("SELECT count(*) AS count FROM participants WHERE match_id = ? AND status = 'confirmed'")
       .get(id).count;
+  }
+
+  function removeParticipant(matchId, userId) {
+    const departing = db.prepare('DELETE FROM participants WHERE match_id = ? AND user_id = ? RETURNING status')
+      .get(matchId, userId);
+    return departing?.status;
+  }
+
+  function firstWaiting(matchId) {
+    return db.prepare("SELECT user_id FROM participants WHERE match_id = ? AND status = 'waiting' ORDER BY id LIMIT 1")
+      .get(matchId);
+  }
+
+  function promoteWaiting(matchId, userId) {
+    return db.prepare("UPDATE participants SET status = 'confirmed' WHERE match_id = ? AND user_id = ? AND status = 'waiting'")
+      .run(matchId, userId).changes;
   }
 
   function detail(match, userId) {
@@ -101,6 +121,45 @@ function matches(app, db, requireUser) {
     const data = detail(match, req.user.id);
     if (!data.organizer && !data.status) reject(403, 'Bu maça erişiminiz yok.');
     res.json(data);
+  });
+
+  app.post('/api/matches/:id/leave', (req, res) => {
+    transaction(db, () => {
+      const match = getMatch(req.params.id);
+      if (removeParticipant(match.id, req.user.id) === 'confirmed') {
+        const next = firstWaiting(match.id);
+        if (next) promoteWaiting(match.id, next.user_id);
+      }
+    });
+    res.json({ ok: true });
+  });
+
+  app.delete('/api/matches/:id/participants/:userId', (req, res) => {
+    const userId = Number(req.params.userId);
+    const { replacementId } = req.body;
+    if (!/^\d+$/.test(req.params.userId) || !Number.isSafeInteger(userId) || userId < 1) {
+      reject(400, 'Oyuncu geçersiz.');
+    }
+    if (replacementId != null && (!Number.isSafeInteger(replacementId) || replacementId < 1)) {
+      reject(400, 'Yedek oyuncu geçersiz.');
+    }
+    transaction(db, () => {
+      const match = getMatch(req.params.id);
+      requireOrganizer(match, req.user.id);
+      if (userId === req.user.id) reject(400, 'Kendi kaydınız için maçtan ayrıl düğmesini kullanın.');
+      const removedStatus = removeParticipant(match.id, userId);
+      if (!removedStatus) reject(409, 'Oyuncu artık listede değil. Kadroyu yenileyin.');
+      if (removedStatus !== 'confirmed') {
+        if (replacementId != null) reject(409, 'Oyuncu artık onaylı kadroda değil. Kadroyu yenileyin.');
+        return;
+      }
+      if (replacementId == null) {
+        if (firstWaiting(match.id)) reject(409, 'Bekleme listesinden bir yedek seçin.');
+      } else if (!promoteWaiting(match.id, replacementId)) {
+        reject(409, 'Seçilen oyuncu artık bekleme listesinde değil. Kadroyu yenileyin.');
+      }
+    });
+    res.json(detail(getMatch(req.params.id), req.user.id));
   });
 
 

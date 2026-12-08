@@ -82,6 +82,24 @@ button:disabled { cursor: default; opacity: .65; }
 .roster { margin: 0; padding-left: 1.4rem; }
 .roster li { padding-block: .25rem; overflow-wrap: anywhere; }
 .roster-entry { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 2rem; }
+.remove-player.quiet {
+  display: inline-grid; place-items: center; flex: none; width: 2rem; min-height: 2rem;
+  padding: 0; border-color: transparent; background: transparent; color: #7c3c36;
+}
+.remove-player.quiet:hover { background: #f8ebe8; }
+.trash-icon {
+  position: relative; width: 11px; height: 10px; margin-top: 4px;
+  border: 1.5px solid currentColor; border-top: 0; border-radius: 0 0 2px 2px;
+}
+.trash-icon::before {
+  content: ""; position: absolute; top: -3px; left: 50%; width: 15px;
+  border-top: 1.5px solid currentColor; transform: translateX(-50%);
+}
+.trash-icon::after {
+  content: ""; position: absolute; top: -6px; left: 50%; width: 5px; height: 3px;
+  border: 1.5px solid currentColor; border-bottom: 0; border-radius: 2px 2px 0 0;
+  transform: translateX(-50%);
+}
 dialog { max-width: min(34rem, 100% - 2rem); width: 100%; }
 dialog::backdrop { background: #142923a8; }
 dialog p { margin: 0; }

@@ -119,17 +119,47 @@ async function navigate(hash) {
   await renderRoute();
 }
 
-function listPlayers(players, empty) {
+function listPlayers(players, empty, editableMatch) {
   if (!players.length) return el('p', empty);
   const list = el('ol', undefined, 'roster');
   for (const player of players) {
     const row = el('li');
     const entry = el('div', undefined, 'roster-entry');
     entry.append(el('span', player.name));
+    if (editableMatch && player.id !== user.id) {
+      const remove = button('', () => showRemoveDialog(editableMatch, player), 'quiet remove-player');
+      remove.setAttribute('aria-label', player.name + ' · maçtan çıkar');
+      remove.title = 'Maçtan çıkar';
+      const icon = el('span', undefined, 'trash-icon');
+      icon.setAttribute('aria-hidden', 'true');
+      remove.append(icon);
+      entry.append(remove);
+    }
     row.append(entry);
     list.append(row);
   }
   return list;
+}
+
+function showRemoveDialog(match, player) {
+  const dialog = byId('remove-dialog');
+  const waiting = player.status === 'confirmed'
+    ? match.participants.filter(participant => participant.status === 'waiting')
+    : [];
+  const select = byId('replacement');
+  select.replaceChildren(new Option('Yedek seçin', ''));
+  for (const candidate of waiting) {
+    const preferences = [candidate.primaryPosition, candidate.secondaryPosition].filter(Boolean)
+      .map(position => positions[position]).join(' / ');
+    select.append(new Option(candidate.name + ' · ' + preferences, candidate.id));
+  }
+  select.disabled = !waiting.length;
+  byId('replacement-label').hidden = select.disabled;
+  byId('remove-description').textContent = player.name + ' maçtan çıkarılsın mı?';
+  dialog.dataset.path = '/matches/' + match.id + '/participants/' + player.id;
+  dialog.dataset.playerName = player.name;
+  dialog.showModal();
+  showMessage('', false, dialog);
 }
 
 function renderMatch(match) {
@@ -164,11 +194,19 @@ function renderMatch(match) {
   }
 
   const roster = el('div', undefined, 'panel stack');
+  const editableMatch = match.organizer ? match : null;
   roster.append(
     el('h2', 'Onaylı kadro'),
-    listPlayers(confirmed, 'Kadro boş.'),
+    listPlayers(confirmed, 'Kadro boş.', editableMatch),
   );
-  roster.append(el('h2', 'Bekleme listesi'), listPlayers(waiting, 'Bekleyen oyuncu yok.'));
+  roster.append(el('h2', 'Bekleme listesi'), listPlayers(waiting, 'Bekleyen oyuncu yok.', editableMatch));
+  if (match.status) {
+    roster.append(button('Maçtan ayrıl', async () => {
+      if (!window.confirm('Maçtan ayrılmak istiyor musun?')) return;
+      await api('/matches/' + match.id + '/leave', 'POST');
+      await navigate(match.organizer ? '#match/' + match.id : '#matches');
+    }, 'quiet'));
+  }
   if (match.organizer && !match.status) {
     roster.append(button('Maçta oyna', async () => {
       renderMatch(await api('/matches/join', 'POST', { code: match.inviteCode }));
@@ -225,6 +263,17 @@ bindForm('profile', async data => {
   user = await api('/me/positions', 'PATCH', data);
   syncProfile();
   showMessage('Pozisyon tercihlerin kaydedildi.');
+});
+bindForm('remove-form', async ({ replacement }) => {
+  const dialog = byId('remove-dialog');
+  const replacementId = replacement ? Number(replacement) : null;
+  const match = await api(dialog.dataset.path, 'DELETE', { replacementId });
+  dialog.close();
+  renderMatch(match);
+  let message = dialog.dataset.playerName + ' maçtan çıkarıldı.';
+  const promoted = match.participants.find(player => player.id === replacementId);
+  if (promoted) message += ' ' + promoted.name + ' kadroya alındı.';
+  showMessage(message);
 });
 window.addEventListener('hashchange', () => {
   showMessage('');
