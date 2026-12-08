@@ -62,6 +62,8 @@ input[type="checkbox"] { min-height: auto; }
 button { background: var(--green); color: white; border-color: var(--green); font-weight: 650; cursor: pointer; }
 form > button { justify-self: start; }
 button.quiet { background: white; color: var(--ink); border-color: var(--line); }
+button.danger { background: #8b3a30; border-color: #8b3a30; }
+button.quiet.danger-link { color: #8b3a30; }
 button:hover:not(:disabled) { filter: brightness(.94); }
 button:disabled { cursor: default; opacity: .65; }
 :focus-visible { outline: 3px solid #16715d; outline-offset: 3px; }

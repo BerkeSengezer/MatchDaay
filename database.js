@@ -27,7 +27,8 @@ function openDatabase(filename) {
       match_date TEXT NOT NULL,
       match_time TEXT NOT NULL,
       venue TEXT NOT NULL,
-      fee_cents INTEGER CHECK (fee_cents >= 0)
+      fee_cents INTEGER CHECK (fee_cents >= 0),
+      cancelled_at TEXT
     );
     CREATE TABLE IF NOT EXISTS participants (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -37,6 +38,12 @@ function openDatabase(filename) {
       UNIQUE (match_id, user_id)
     );
   `);
+  transaction(db, () => {
+    const columns = db.prepare('PRAGMA table_info(matches)').all();
+    if (!columns.some(column => column.name === 'cancelled_at')) {
+      db.exec('ALTER TABLE matches ADD COLUMN cancelled_at TEXT');
+    }
+  });
   return db;
 }
 

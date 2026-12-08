@@ -88,7 +88,7 @@ function renderList(matches) {
     const item = el('li');
     const link = el('a');
     link.href = '#match/' + match.id;
-    const status = statuses[match.status] || 'Organizatör';
+    const status = match.cancelledAt ? 'İptal edildi' : (statuses[match.status] || 'Organizatör');
     link.append(el('strong', match.venue), el('small', matchDate(match) + ' · ' + status));
     item.append(link);
     list.append(item);
@@ -168,7 +168,13 @@ function renderMatch(match) {
   const heading = el('div', undefined, 'match-head');
   const title = el('div');
   title.append(el('h1', match.venue), el('p', matchDate(match)));
-  heading.append(title, button('Kadroyu yenile', renderRoute, 'quiet'));
+  heading.append(title);
+  const readOnly = Boolean(match.cancelledAt);
+  if (readOnly) {
+    heading.append(el('strong', 'Maç iptal edildi'));
+  } else {
+    heading.append(button('Kadroyu yenile', renderRoute, 'quiet'));
+  }
 
   const confirmed = match.participants.filter(player => player.status === 'confirmed');
   const waiting = match.participants.filter(player => player.status === 'waiting');
@@ -178,7 +184,7 @@ function renderMatch(match) {
     metadata.append(el('span', 'Bekleme sırası: ' + (waiting.findIndex(player => player.id === user.id) + 1)));
   }
   if (match.shareCents != null) metadata.append(el('span', 'Tahmini pay: ' + money.format(match.shareCents / 100)));
-  if (match.inviteCode) {
+  if (match.inviteCode && !readOnly) {
     const invite = el('div', undefined, 'invite');
     const copy = button('Kopyala', async () => {
       try {
@@ -194,23 +200,36 @@ function renderMatch(match) {
   }
 
   const roster = el('div', undefined, 'panel stack');
-  const editableMatch = match.organizer ? match : null;
+  const editableMatch = match.organizer && !readOnly ? match : null;
   roster.append(
     el('h2', 'Onaylı kadro'),
     listPlayers(confirmed, 'Kadro boş.', editableMatch),
   );
-  roster.append(el('h2', 'Bekleme listesi'), listPlayers(waiting, 'Bekleyen oyuncu yok.', editableMatch));
-  if (match.status) {
-    roster.append(button('Maçtan ayrıl', async () => {
-      if (!window.confirm('Maçtan ayrılmak istiyor musun?')) return;
-      await api('/matches/' + match.id + '/leave', 'POST');
-      await navigate(match.organizer ? '#match/' + match.id : '#matches');
-    }, 'quiet'));
-  }
-  if (match.organizer && !match.status) {
-    roster.append(button('Maçta oyna', async () => {
-      renderMatch(await api('/matches/join', 'POST', { code: match.inviteCode }));
-    }, 'quiet'));
+  if (!readOnly) {
+    roster.append(el('h2', 'Bekleme listesi'), listPlayers(waiting, 'Bekleyen oyuncu yok.', editableMatch));
+    if (match.status) {
+      roster.append(button('Maçtan ayrıl', async () => {
+        if (!window.confirm('Maçtan ayrılmak istiyor musun?')) return;
+        await api('/matches/' + match.id + '/leave', 'POST');
+        await navigate(match.organizer ? '#match/' + match.id : '#matches');
+      }, 'quiet'));
+    }
+    if (match.organizer && !match.status) {
+      roster.append(button('Maçta oyna', async () => {
+        renderMatch(await api('/matches/join', 'POST', { code: match.inviteCode }));
+      }, 'quiet'));
+    }
+    if (match.organizer) {
+      roster.append(
+        button('Maçı iptal et', () => {
+          const dialog = byId('cancel-dialog');
+          dialog.dataset.matchId = match.id;
+          byId('cancel-form').reset();
+          dialog.showModal();
+          showMessage('', false, dialog);
+        }, 'quiet danger-link'),
+      );
+    }
   }
   byId('details').replaceChildren(back, heading, metadata, roster);
   showSection('details');
@@ -275,6 +294,13 @@ bindForm('remove-form', async ({ replacement }) => {
   if (promoted) message += ' ' + promoted.name + ' kadroya alındı.';
   showMessage(message);
 });
+bindForm('cancel-form', async ({ confirmation }) => {
+  const dialog = byId('cancel-dialog');
+  const match = await api('/matches/' + dialog.dataset.matchId + '/cancel', 'POST', { confirmation });
+  dialog.close();
+  renderMatch(match);
+});
+
 window.addEventListener('hashchange', () => {
   showMessage('');
   renderRoute().catch(async error => {

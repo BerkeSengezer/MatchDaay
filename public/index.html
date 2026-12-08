@@ -86,5 +86,18 @@
       </div>
     </form>
   </dialog>
+  <dialog id="cancel-dialog">
+    <form id="cancel-form">
+      <h2>Maçı iptal et</h2>
+      <p id="cancel-description">Bu maçta katılım ve kadro düzenleme kapanacak.</p>
+      <label>Onaylamak için İPTAL yazın
+        <input name="confirmation" required autocomplete="off" spellcheck="false" aria-describedby="cancel-description">
+      </label>
+      <div class="actions">
+        <button type="button" class="quiet" data-close>Vazgeç</button>
+        <button class="danger">Maçı iptal et</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

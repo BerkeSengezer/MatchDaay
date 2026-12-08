@@ -16,6 +16,10 @@ function matches(app, db, requireUser) {
     if (match.organizer_id !== userId) reject(403, 'Bu işlem organizatöre ait.');
   }
 
+  function requireActive(match) {
+    if (match.cancelled_at) reject(409, 'Maç iptal edilmiş.');
+  }
+
   function confirmedCount(id) {
     return db.prepare("SELECT count(*) AS count FROM participants WHERE match_id = ? AND status = 'confirmed'")
       .get(id).count;
@@ -54,6 +58,7 @@ function matches(app, db, requireUser) {
       organizer: match.organizer_id === userId,
       inviteCode: match.organizer_id === userId ? match.invite_code : undefined,
       status: participants.find(player => player.id === userId)?.status || null,
+      cancelledAt: match.cancelled_at,
       participants,
     };
   }
@@ -62,7 +67,7 @@ function matches(app, db, requireUser) {
   app.get('/api/matches', (req, res) => {
     res.json(db.prepare(`
       SELECT m.id, m.match_date AS date, m.match_time AS time, m.venue,
-             p.status
+             m.cancelled_at AS cancelledAt, p.status
       FROM matches m LEFT JOIN participants p ON p.match_id = m.id AND p.user_id = ?
       WHERE m.organizer_id = ? OR p.id IS NOT NULL
       ORDER BY m.match_date, m.match_time, m.id
@@ -104,6 +109,7 @@ function matches(app, db, requireUser) {
     const match = transaction(db, () => {
       const match = db.prepare('SELECT * FROM matches WHERE invite_code = ?').get(code);
       if (!match) reject(404, 'Davet kodu bulunamadı.');
+      requireActive(match);
       const existing = db.prepare('SELECT 1 FROM participants WHERE match_id = ? AND user_id = ?')
         .get(match.id, req.user.id);
       if (!existing) {
@@ -126,6 +132,7 @@ function matches(app, db, requireUser) {
   app.post('/api/matches/:id/leave', (req, res) => {
     transaction(db, () => {
       const match = getMatch(req.params.id);
+      requireActive(match);
       if (removeParticipant(match.id, req.user.id) === 'confirmed') {
         const next = firstWaiting(match.id);
         if (next) promoteWaiting(match.id, next.user_id);
@@ -146,6 +153,7 @@ function matches(app, db, requireUser) {
     transaction(db, () => {
       const match = getMatch(req.params.id);
       requireOrganizer(match, req.user.id);
+      requireActive(match);
       if (userId === req.user.id) reject(400, 'Kendi kaydınız için maçtan ayrıl düğmesini kullanın.');
       const removedStatus = removeParticipant(match.id, userId);
       if (!removedStatus) reject(409, 'Oyuncu artık listede değil. Kadroyu yenileyin.');
@@ -158,6 +166,20 @@ function matches(app, db, requireUser) {
       } else if (!promoteWaiting(match.id, replacementId)) {
         reject(409, 'Seçilen oyuncu artık bekleme listesinde değil. Kadroyu yenileyin.');
       }
+    });
+    res.json(detail(getMatch(req.params.id), req.user.id));
+  });
+
+  app.post('/api/matches/:id/cancel', (req, res) => {
+    transaction(db, () => {
+      const match = getMatch(req.params.id);
+      requireOrganizer(match, req.user.id);
+      requireActive(match);
+      if (typeof req.body.confirmation !== 'string' || !/^[iİı]ptal$/i.test(req.body.confirmation.trim())) {
+        reject(400, 'Onaylamak için İPTAL yazın.');
+      }
+      db.prepare('UPDATE matches SET cancelled_at = ? WHERE id = ?')
+        .run(new Date().toISOString(), match.id);
     });
     res.json(detail(getMatch(req.params.id), req.user.id));
   });
