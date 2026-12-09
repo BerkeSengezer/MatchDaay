@@ -28,6 +28,8 @@ function openDatabase(filename) {
       match_time TEXT NOT NULL,
       venue TEXT NOT NULL,
       fee_cents INTEGER CHECK (fee_cents >= 0),
+      lineup_version INTEGER NOT NULL DEFAULT 0,
+      completed_at TEXT,
       cancelled_at TEXT
     );
     CREATE TABLE IF NOT EXISTS participants (
@@ -37,10 +39,34 @@ function openDatabase(filename) {
       status TEXT NOT NULL CHECK (status IN ('confirmed', 'waiting')),
       UNIQUE (match_id, user_id)
     );
+    CREATE TABLE IF NOT EXISTS assignments (
+      match_id INTEGER NOT NULL,
+      user_id INTEGER NOT NULL,
+      team TEXT NOT NULL CHECK (team IN ('A', 'B')),
+      slot INTEGER NOT NULL CHECK (slot BETWEEN 0 AND 6),
+      PRIMARY KEY (match_id, team, slot),
+      UNIQUE (match_id, user_id),
+      FOREIGN KEY (match_id, user_id) REFERENCES participants(match_id, user_id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS final_lineup (
+      match_id INTEGER NOT NULL REFERENCES matches(id),
+      user_id INTEGER NOT NULL REFERENCES users(id),
+      team TEXT NOT NULL CHECK (team IN ('A', 'B')),
+      slot INTEGER NOT NULL CHECK (slot BETWEEN 0 AND 6),
+      position TEXT NOT NULL,
+      PRIMARY KEY (match_id, team, slot),
+      UNIQUE (match_id, user_id)
+    );
   `);
   transaction(db, () => {
-    const columns = db.prepare('PRAGMA table_info(matches)').all();
-    if (!columns.some(column => column.name === 'cancelled_at')) {
+    const columns = new Set(db.prepare('PRAGMA table_info(matches)').all().map(column => column.name));
+    if (!columns.has('lineup_version')) {
+      db.exec('ALTER TABLE matches ADD COLUMN lineup_version INTEGER NOT NULL DEFAULT 0');
+    }
+    if (!columns.has('completed_at')) {
+      db.exec('ALTER TABLE matches ADD COLUMN completed_at TEXT');
+    }
+    if (!columns.has('cancelled_at')) {
       db.exec('ALTER TABLE matches ADD COLUMN cancelled_at TEXT');
     }
   });

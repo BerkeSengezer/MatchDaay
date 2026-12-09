@@ -86,6 +86,28 @@
       </div>
     </form>
   </dialog>
+  <dialog id="slot-dialog">
+    <form id="slot-form">
+      <h2 id="slot-title"></h2>
+      <p id="slot-empty" hidden>Atanabilecek onaylı oyuncu yok.</p>
+      <label id="player-label">Oyuncu <select id="player" name="player" required></select></label>
+      <div class="actions">
+        <button type="button" class="quiet" data-close>Vazgeç</button>
+        <button id="slot-save">Ata</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="complete-dialog">
+    <form id="complete-form">
+      <h2>Son kadroyu onayla</h2>
+      <div id="review" class="columns"></div>
+      <p>Onaydan sonra kadro kilitlenir ve katılım kapanır.</p>
+      <div class="actions">
+        <button type="button" class="quiet" data-close>Vazgeç</button>
+        <button>Maçı tamamla</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="cancel-dialog">
     <form id="cancel-form">
       <h2>Maçı iptal et</h2>

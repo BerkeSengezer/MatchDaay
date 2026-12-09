@@ -18,3 +18,10 @@ Oyuncu kendi ayrıldığında bekleme sırasındaki ilk oyuncu kadroya geçer.
 Maç ayrıntısındaki `participants` listesi oyuncunun `id`, `name`,
 `primaryPosition`, `secondaryPosition` ve `status` alanlarını taşır.
 Saha entegrasyonu için `confirmed` oyuncuları kullanın.
+
+## Saha ve son kadro
+
+Organizatör, onaylı oyuncuları boş saha pozisyonlarına atayabilir. Bir
+oyuncu maç kadrosundan ayrılırsa saha pozisyonu boşalır. Maç
+tamamlanınca oynanan takım ve pozisyonlar `final_lineup` tablosunda
+saklanır; tamamlanmış maçın sahası artık düzenlenemez.
