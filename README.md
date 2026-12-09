@@ -1,16 +1,20 @@
 # MatchDay
 
-## Yerel kurulum
-
-Node.js 24 ve npm kurulu olmalı. Repoyu klonladıktan sonra Terminal'i
-`matchday` klasöründe açıp şu komutları çalıştırın:
+Node.js 24 gerektirir. Proje klasöründe çalıştırın:
 
 ```sh
 npm ci
 npm start
 ```
 
-`npm ci` ekipçe kaydedilen paket sürümlerini kurar. `npm start` sunucuyu
-başlatır. [localhost:3000](http://localhost:3000) adresinde
-`Matchday API is working!` yanıtını görürseniz kurulum tamamdır.
-Sunucuyu durdurmak için Terminal'de `Ctrl+C` kullanın.
+Uygulamayı [localhost:3000](http://localhost:3000) üzerinden açın.
+Varsayılan yerel veritabanı `matchday.sqlite` Git tarafından izlenmez.
+
+Kayıt olduktan sonra maç oluşturabilir, davet kodunu kopyalayabilir ve başka
+bir hesapla maça katılabilirsiniz. Bir maçta ilk 14 oyuncu onaylı kadroya
+girer. Organizatör, onaylı bir oyuncuyu çıkarırken bir yedek seçebilir.
+Oyuncu kendi ayrıldığında bekleme sırasındaki ilk oyuncu kadroya geçer.
+
+Maç ayrıntısındaki `participants` listesi oyuncunun `id`, `name`,
+`primaryPosition`, `secondaryPosition` ve `status` alanlarını taşır.
+Saha entegrasyonu için `confirmed` oyuncuları kullanın.
