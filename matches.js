@@ -2,6 +2,7 @@ const { randomBytes } = require('node:crypto');
 const { reject } = require('./accounts');
 const { transaction } = require('./database');
 
+const positions = ['GK', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'FWD'];
 const capacity = 14;
 
 function matches(app, db, requireUser) {
@@ -18,6 +19,7 @@ function matches(app, db, requireUser) {
 
   function requireActive(match) {
     if (match.cancelled_at) reject(409, 'Maç iptal edilmiş.');
+    if (match.completed_at) reject(409, 'Maç tamamlanmış.');
   }
 
   function bumpVersion(id) {
@@ -53,11 +55,17 @@ function matches(app, db, requireUser) {
       FROM participants p JOIN users u ON u.id = p.user_id
       WHERE p.match_id = ? ORDER BY p.id
     `).all(match.id);
-    const lineup = db.prepare(`
-      SELECT a.team, a.slot, a.user_id AS userId, u.name
-      FROM assignments a JOIN users u ON u.id = a.user_id
-      WHERE a.match_id = ? ORDER BY a.team, a.slot
-    `).all(match.id);
+    const lineup = match.completed_at
+      ? db.prepare(`
+          SELECT f.team, f.slot, f.position, f.user_id AS userId, u.name
+          FROM final_lineup f JOIN users u ON u.id = f.user_id
+          WHERE f.match_id = ? ORDER BY f.team, f.slot
+        `).all(match.id)
+      : db.prepare(`
+          SELECT a.team, a.slot, a.user_id AS userId, u.name
+          FROM assignments a JOIN users u ON u.id = a.user_id
+          WHERE a.match_id = ? ORDER BY a.team, a.slot
+        `).all(match.id);
     return {
       id: match.id,
       date: match.match_date,
@@ -68,6 +76,7 @@ function matches(app, db, requireUser) {
       organizer: match.organizer_id === userId,
       inviteCode: match.organizer_id === userId ? match.invite_code : undefined,
       status: participants.find(player => player.id === userId)?.status || null,
+      completedAt: match.completed_at,
       cancelledAt: match.cancelled_at,
       version: match.lineup_version,
       participants,
@@ -79,7 +88,7 @@ function matches(app, db, requireUser) {
   app.get('/api/matches', (req, res) => {
     res.json(db.prepare(`
       SELECT m.id, m.match_date AS date, m.match_time AS time, m.venue,
-             m.cancelled_at AS cancelledAt, p.status
+             m.completed_at AS completedAt, m.cancelled_at AS cancelledAt, p.status
       FROM matches m LEFT JOIN participants p ON p.match_id = m.id AND p.user_id = ?
       WHERE m.organizer_id = ? OR p.id IS NOT NULL
       ORDER BY m.match_date, m.match_time, m.id
@@ -229,7 +238,30 @@ function matches(app, db, requireUser) {
     res.json(detail(getMatch(req.params.id), req.user.id));
   });
 
-
+  app.post('/api/matches/:id/complete', (req, res) => {
+    if (!Number.isSafeInteger(req.body.version)) reject(400, 'Kadro sürümü gerekli.');
+    const id = transaction(db, () => {
+      const match = getMatch(req.params.id);
+      requireOrganizer(match, req.user.id);
+      requireActive(match);
+      if (req.body.version !== match.lineup_version) {
+        reject(409, 'Kadro değişti. Güncel kadroyu tekrar onaylayın.');
+      }
+      const assignments = db.prepare('SELECT team, slot, user_id FROM assignments WHERE match_id = ?')
+        .all(match.id);
+      if (new Set(assignments.map(row => row.team)).size !== 2) {
+        reject(409, 'Her takımda en az bir atanmış oyuncu olmalı.');
+      }
+      const save = db.prepare('INSERT INTO final_lineup(match_id, user_id, team, slot, position) VALUES (?, ?, ?, ?, ?)');
+      for (const { team, slot, user_id: userId } of assignments) {
+        save.run(match.id, userId, team, slot, positions[slot]);
+      }
+      db.prepare('UPDATE matches SET completed_at = ? WHERE id = ?')
+        .run(new Date().toISOString(), match.id);
+      return match.id;
+    });
+    res.json(detail(getMatch(String(id)), req.user.id));
+  });
 }
 
 module.exports = { matches };

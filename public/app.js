@@ -3,6 +3,7 @@
 const byId = id => document.getElementById(id);
 const positions = { GK: 'Kaleci', DEF: 'Defans', MID: 'Orta saha', FWD: 'Forvet' };
 const formation = [['GK'], ['DEF', 'DEF'], ['MID', 'MID', 'MID'], ['FWD']];
+const positionBySlot = formation.flat();
 const money = new Intl.NumberFormat('tr-TR', { style: 'currency', currency: 'TRY' });
 const dateFormat = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long' });
 let user;
@@ -89,7 +90,8 @@ function renderList(matches) {
     const item = el('li');
     const link = el('a');
     link.href = '#match/' + match.id;
-    const status = match.cancelledAt ? 'İptal edildi' : (statuses[match.status] || 'Organizatör');
+    const status = match.cancelledAt ? 'İptal edildi' :
+      match.completedAt ? 'Tamamlandı' : (statuses[match.status] || 'Organizatör');
     link.append(el('strong', match.venue), el('small', matchDate(match) + ' · ' + status));
     item.append(link);
     list.append(item);
@@ -176,7 +178,7 @@ function renderPitch(match) {
         const assignment = match.lineup.find(player => player.team === team && player.slot === index);
         const name = assignment?.name || 'Boş';
         const style = 'slot' + (assignment ? '' : ' empty');
-        const canEdit = match.organizer && !match.cancelledAt;
+        const canEdit = match.organizer && !match.completedAt && !match.cancelledAt;
         const slotPath = '/matches/' + match.id + '/slots/' + team + '/' + index;
         const control = canEdit
           ? button('', () => showSlotDialog(match, team, position, assignment, slotPath), style)
@@ -202,9 +204,9 @@ function renderMatch(match) {
   const title = el('div');
   title.append(el('h1', match.venue), el('p', matchDate(match)));
   heading.append(title);
-  const readOnly = Boolean(match.cancelledAt);
+  const readOnly = match.completedAt || match.cancelledAt;
   if (readOnly) {
-    heading.append(el('strong', 'Maç iptal edildi'));
+    heading.append(el('strong', match.cancelledAt ? 'Maç iptal edildi' : 'Maç tamamlandı'));
   } else {
     heading.append(button('Kadroyu yenile', renderRoute, 'quiet'));
   }
@@ -236,8 +238,8 @@ function renderMatch(match) {
   const roster = el('div', undefined, 'panel stack');
   const editableMatch = match.organizer && !readOnly ? match : null;
   roster.append(
-    el('h2', 'Onaylı kadro'),
-    listPlayers(confirmed, 'Kadro boş.', editableMatch),
+    el('h2', match.completedAt ? 'Son kadro' : 'Onaylı kadro'),
+    listPlayers(match.completedAt ? match.lineup : confirmed, 'Kadro boş.', editableMatch),
   );
   if (!readOnly) {
     roster.append(el('h2', 'Bekleme listesi'), listPlayers(waiting, 'Bekleyen oyuncu yok.', editableMatch));
@@ -255,6 +257,7 @@ function renderMatch(match) {
     }
     if (match.organizer) {
       roster.append(
+        button('Maçı tamamla', () => showCompleteDialog(match)),
         button('Maçı iptal et', () => {
           const dialog = byId('cancel-dialog');
           dialog.dataset.matchId = match.id;
@@ -295,6 +298,26 @@ function showSlotDialog(match, team, position, assignment, slotPath) {
   save.textContent = assignment ? 'Çıkar' : 'Ata';
   dialog.showModal();
   showMessage('', false, dialog);
+}
+
+function showCompleteDialog(match, open = true) {
+  const dialog = byId('complete-dialog');
+  dialog.dataset.matchId = match.id;
+  dialog.dataset.version = match.version;
+  const review = byId('review');
+  review.replaceChildren();
+  for (const team of ['A', 'B']) {
+    const section = el('section');
+    const players = match.lineup.filter(player => player.team === team)
+      .map(player => ({ name: positions[positionBySlot[player.slot]] + ': ' + player.name }));
+    section.append(el('h3', 'Takım ' + team));
+    section.append(listPlayers(players, 'Atanmış oyuncu yok.'));
+    review.append(section);
+  }
+  if (open) {
+    dialog.showModal();
+    showMessage('', false, dialog);
+  }
 }
 
 for (const select of document.querySelectorAll('[data-position]')) {
@@ -364,6 +387,24 @@ bindForm('remove-form', async ({ replacement }) => {
   if (promoted) message += ' ' + promoted.name + ' kadroya alındı.';
   showMessage(message);
 });
+bindForm('complete-form', async () => {
+  const dialog = byId('complete-dialog');
+  const path = '/matches/' + dialog.dataset.matchId;
+  try {
+    const match = await api(path + '/complete', 'POST', { version: Number(dialog.dataset.version) });
+    dialog.close();
+    renderMatch(match);
+  } catch (error) {
+    if (error.status === 409) {
+      const match = await api(path);
+      renderMatch(match);
+      if (match.completedAt || match.cancelledAt) dialog.close();
+      else showCompleteDialog(match, false);
+    }
+    throw error;
+  }
+});
+
 bindForm('cancel-form', async ({ confirmation }) => {
   const dialog = byId('cancel-dialog');
   const match = await api('/matches/' + dialog.dataset.matchId + '/cancel', 'POST', { confirmation });
