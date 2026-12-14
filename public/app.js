@@ -98,9 +98,18 @@ function bindForm(id, handler) {
 }
 
 function showSection(id) {
-  for (const section of ["access", "dashboard", "details"])
+  for (const section of ["access", "dashboard", "profile-page", "details"]) {
     byId(section).hidden = section !== id;
-  byId("logout").hidden = !user;
+  }
+  byId("nav").hidden = !user;
+  byId("nav-matches").setAttribute(
+    "aria-current",
+    id === "dashboard" ? "page" : "false",
+  );
+  byId("nav-profile").setAttribute(
+    "aria-current",
+    id === "profile-page" ? "page" : "false",
+  );
 }
 
 function matchDate(match) {
@@ -113,28 +122,91 @@ function syncProfile() {
   const profile = byId("profile").elements;
   profile.namedItem("primaryPosition").value = user.primaryPosition;
   profile.namedItem("secondaryPosition").value = user.secondaryPosition || "";
+  byId("profile-name").textContent = user.name;
+  const prefs = [user.primaryPosition, user.secondaryPosition]
+    .filter(Boolean)
+    .map((pos) => positions[pos])
+    .join(" / ");
+  byId("profile-meta").textContent = user.email + " · Mevcut tercih: " + prefs;
 }
 
 function renderList(matches) {
+  const activeMatches = matches.filter((match) => !match.completedAt);
+  const completedCount = matches.filter((match) => match.completedAt).length;
+
   const list = byId("list");
   list.replaceChildren();
-  if (!matches.length) list.append(el("li", "Henüz maçın yok."));
+  if (!activeMatches.length) list.append(el("li", "Aktif maçın yok."));
   const statuses = { confirmed: "Onaylı", waiting: "Bekleme listesinde" };
-  for (const match of matches) {
+  for (const match of activeMatches) {
     const item = el("li");
     const link = el("a");
     link.href = "#match/" + match.id;
     const status = match.cancelledAt
       ? "İptal edildi"
-      : match.completedAt
-        ? "Tamamlandı"
-        : statuses[match.status] || "Organizatör";
+      : statuses[match.status] || "Organizatör";
     link.append(
       el("strong", match.venue),
       el("small", matchDate(match) + " · " + status),
     );
     item.append(link);
     list.append(item);
+  }
+
+  byId("completed-summary").textContent = completedCount
+    ? `Tamamlanmış ${completedCount} maçın, kayıtlı dizilişlerin ve pozisyon istatistiklerin profilinde yer alıyor.`
+    : "Henüz tamamlanmış maçın yok. Tercihlerini ve maç geçmişini profilinden yönetebilirsin.";
+}
+
+function renderProfile(history) {
+  syncProfile();
+
+  const historyList = byId("history-list");
+  historyList.replaceChildren();
+  if (!history.matches.length) {
+    historyList.append(el("li", "Henüz tamamlanmış maçın yok."));
+  } else {
+    for (const match of history.matches) {
+      const item = el("li");
+      const link = el("a");
+      link.href = "#match/" + match.id;
+      const role = match.position
+        ? `Takım ${match.team} · ${positions[match.position]}`
+        : "Organizatör (Sahada oynamadı)";
+      const info = el("div");
+      info.append(
+        el("strong", match.venue),
+        el("br"),
+        el("small", matchDate(match) + " · " + role),
+      );
+      link.append(info, el("small", "Sonuçlar →"));
+      item.append(link);
+      historyList.append(item);
+    }
+  }
+
+  const statsGrid = byId("position-stats");
+  statsGrid.replaceChildren();
+  if (!history.positionStats.length) {
+    statsGrid.append(
+      el("p", "Henüz tamamlanmış bir maçta oynamadın.", "muted"),
+    );
+    return;
+  }
+
+  for (const stat of history.positionStats) {
+    const card = el("article", undefined, "result-card");
+    const head = el("div", undefined, "result-head");
+    head.append(
+      el("strong", positions[stat.position] + " (" + stat.position + ")"),
+      el("span", stat.appearances + " maç", "tag-badge"),
+    );
+    card.append(
+      head,
+      renderAverageList(stat.averages),
+      renderTagBadges(stat.tags),
+    );
+    statsGrid.append(card);
   }
 }
 
@@ -148,6 +220,11 @@ async function renderRoute() {
   if (target) {
     const match = await api("/matches/" + target[1]);
     if (request === routeVersion) renderMatch(match, request);
+  } else if (location.hash === "#profile") {
+    const history = await api("/me/history");
+    if (request !== routeVersion) return;
+    renderProfile(history);
+    showSection("profile-page");
   } else {
     const matches = await api("/matches");
     if (request !== routeVersion) return;
@@ -449,8 +526,8 @@ function loadPostMatchSection(match, request) {
 }
 
 function renderMatch(match, request = routeVersion) {
-  const back = el("a", "← Maçlarım");
-  back.href = "#matches";
+  const back = el("a", match.completedAt ? "← Maç geçmişi" : "← Maçlarım");
+  back.href = match.completedAt ? "#profile" : "#matches";
   const heading = el("div", undefined, "match-head");
   const title = el("div");
   title.append(el("h1", match.venue), el("p", matchDate(match)));
@@ -695,7 +772,9 @@ bindForm("join", async ({ code }, form) => {
 bindForm("profile", async (data) => {
   user = await api("/me/positions", "PATCH", data);
   syncProfile();
-  showMessage("Pozisyon tercihlerin kaydedildi.");
+  showMessage(
+    "Pozisyon tercihlerin kaydedildi. Geçmiş maç kayıtları değişmez.",
+  );
 });
 bindForm("slot-form", async ({ player }) => {
   const dialog = byId("slot-dialog");

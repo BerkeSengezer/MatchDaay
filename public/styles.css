@@ -38,6 +38,27 @@ a {
 }
 .top .wrap {
   min-height: 4rem;
+  flex-wrap: wrap;
+  padding-block: 0.4rem;
+}
+.top-nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.top-nav a {
+  text-decoration: none;
+  font-weight: 650;
+  color: var(--ink);
+  padding: 0.35rem 0.25rem;
+}
+.top-nav a[aria-current="page"] {
+  color: var(--green);
+  border-bottom: 2px solid var(--green);
+}
+.top-nav a:hover {
+  color: var(--green);
 }
 .brand {
   display: inline-flex;
@@ -182,12 +203,25 @@ select {
 input[type="checkbox"] {
   min-height: auto;
 }
-button {
+button,
+.button-link {
   background: var(--green);
   color: white;
-  border-color: var(--green);
+  border: 1px solid var(--green);
+  border-radius: 0.35rem;
   font-weight: 650;
   cursor: pointer;
+}
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.9rem;
+  text-decoration: none;
+}
+.button-link:hover {
+  filter: brightness(0.94);
 }
 form > button {
   justify-self: start;
@@ -423,6 +457,7 @@ dialog p {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
   gap: 0.75rem;
+  align-items: end;
 }
 .tag-grid {
   display: grid;
