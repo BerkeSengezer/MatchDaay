@@ -11,6 +11,10 @@ const allowedTags = new Set([
   "holds_ball",
 ]);
 
+function roundAverage(value) {
+  return value == null ? null : Math.round(value * 10) / 10;
+}
+
 function ratings(app, db, requireUser) {
   function getCompletedMatch(id) {
     if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id))) {
@@ -23,6 +27,119 @@ function ratings(app, db, requireUser) {
     if (!match.completed_at) reject(409, "Bu maç henüz tamamlanmamış.");
     return match;
   }
+
+  function buildMatchResults(match, userId) {
+    const lineup = db
+      .prepare(
+        `
+      SELECT f.user_id AS userId, u.name, f.team, f.slot, f.position
+      FROM final_lineup f JOIN users u ON u.id = f.user_id
+      WHERE f.match_id = ?
+      ORDER BY f.team, f.slot
+    `,
+      )
+      .all(match.id);
+
+    const viewer = lineup.find((player) => player.userId === userId);
+    if (!viewer && match.organizer_id !== userId) {
+      reject(
+        403,
+        "Maç sonuçlarını yalnızca son kadrodaki oyuncular ve organizatör görebilir.",
+      );
+    }
+
+    const scoreRows = db
+      .prepare(
+        `
+      SELECT rated_id AS userId,
+             COUNT(*) AS evaluationCount,
+             AVG(effort) AS effort,
+             AVG(attacking) AS attacking,
+             AVG(defensive) AS defensive,
+             AVG(passing) AS passing,
+             AVG(shooting) AS shooting
+      FROM evaluations
+      WHERE match_id = ?
+      GROUP BY rated_id
+    `,
+      )
+      .all(match.id);
+    const scoresByPlayer = new Map(scoreRows.map((row) => [row.userId, row]));
+
+    const tagRows = db
+      .prepare(
+        `
+      SELECT e.rated_id AS userId, t.tag, COUNT(*) AS count
+      FROM evaluations e
+      JOIN evaluation_tags t ON t.evaluation_id = e.id
+      WHERE e.match_id = ?
+      GROUP BY e.rated_id, t.tag
+      ORDER BY count DESC, t.tag ASC
+    `,
+      )
+      .all(match.id);
+    const tagsByPlayer = new Map();
+    for (const row of tagRows) {
+      if (!tagsByPlayer.has(row.userId)) tagsByPlayer.set(row.userId, []);
+      tagsByPlayer.get(row.userId).push({ tag: row.tag, count: row.count });
+    }
+
+    let eligibleTeammates = [];
+    if (viewer) {
+      const ratedRows = db
+        .prepare(
+          `
+        SELECT rated_id AS userId FROM evaluations
+        WHERE match_id = ? AND rater_id = ?
+      `,
+        )
+        .all(match.id, userId);
+      const alreadyRated = new Set(ratedRows.map((row) => row.userId));
+      eligibleTeammates = lineup
+        .filter(
+          (player) => player.team === viewer.team && player.userId !== userId,
+        )
+        .map((player) => ({
+          userId: player.userId,
+          name: player.name,
+          position: player.position,
+          alreadyRated: alreadyRated.has(player.userId),
+        }));
+    }
+
+    const players = lineup.map((player) => {
+      const stats = scoresByPlayer.get(player.userId);
+      return {
+        userId: player.userId,
+        name: player.name,
+        team: player.team,
+        slot: player.slot,
+        position: player.position,
+        evaluationCount: stats?.evaluationCount || 0,
+        averages: {
+          effort: roundAverage(stats?.effort),
+          attacking: roundAverage(stats?.attacking),
+          defensive: roundAverage(stats?.defensive),
+          passing: roundAverage(stats?.passing),
+          shooting: roundAverage(stats?.shooting),
+        },
+        tags: tagsByPlayer.get(player.userId) || [],
+      };
+    });
+
+    return {
+      matchId: match.id,
+      canRate: Boolean(viewer),
+      myTeam: viewer?.team || null,
+      eligibleTeammates,
+      players,
+    };
+  }
+
+  app.get("/api/matches/:id/results", requireUser, (req, res) => {
+    const match = getCompletedMatch(req.params.id);
+    res.json(buildMatchResults(match, req.user.id));
+  });
 
   app.post("/api/matches/:id/ratings", requireUser, (req, res) => {
     const { ratedUserId, scores = {}, tags = [] } = req.body;
@@ -69,13 +186,13 @@ function ratings(app, db, requireUser) {
       reject(400, "Göndermek için en az bir puan veya bir etiket seçmelisin.");
     }
 
-    const evaluationId = transaction(db, () => {
-      const match = getCompletedMatch(req.params.id);
+    const match = transaction(db, () => {
+      const currentMatch = getCompletedMatch(req.params.id);
       const rater = db
         .prepare(
           "SELECT team FROM final_lineup WHERE match_id = ? AND user_id = ?",
         )
-        .get(match.id, req.user.id);
+        .get(currentMatch.id, req.user.id);
       if (!rater) {
         reject(
           403,
@@ -87,7 +204,7 @@ function ratings(app, db, requireUser) {
         .prepare(
           "SELECT team FROM final_lineup WHERE match_id = ? AND user_id = ?",
         )
-        .get(match.id, ratedUserId);
+        .get(currentMatch.id, ratedUserId);
       if (!rated || rated.team !== rater.team) {
         reject(403, "Sadece kendi takım arkadaşlarını değerlendirebilirsin.");
       }
@@ -96,7 +213,7 @@ function ratings(app, db, requireUser) {
         .prepare(
           "SELECT 1 FROM evaluations WHERE match_id = ? AND rater_id = ? AND rated_id = ?",
         )
-        .get(match.id, req.user.id, ratedUserId);
+        .get(currentMatch.id, req.user.id, ratedUserId);
       if (existing) {
         reject(409, "Bu takım arkadaşını bu maçta zaten değerlendirdin.");
       }
@@ -110,7 +227,7 @@ function ratings(app, db, requireUser) {
       `,
         )
         .run(
-          match.id,
+          currentMatch.id,
           req.user.id,
           ratedUserId,
           cleanScores.effort,
@@ -130,10 +247,10 @@ function ratings(app, db, requireUser) {
         }
       }
 
-      return Number(inserted.lastInsertRowid);
+      return currentMatch;
     });
 
-    res.status(201).json({ ok: true, id: evaluationId });
+    res.status(201).json(buildMatchResults(match, req.user.id));
   });
 }
 
