@@ -10,6 +10,7 @@ const allowedTags = new Set([
   "team_player",
   "holds_ball",
 ]);
+const positionOrder = ["GK", "DEF", "MID", "FWD"];
 
 function roundAverage(value) {
   return value == null ? null : Math.round(value * 10) / 10;
@@ -251,6 +252,87 @@ function ratings(app, db, requireUser) {
     });
 
     res.status(201).json(buildMatchResults(match, req.user.id));
+  });
+
+  app.get("/api/me/history", requireUser, (req, res) => {
+    const statRows = db
+      .prepare(
+        `
+      SELECT f.position,
+             COUNT(DISTINCT f.match_id) AS appearances,
+             AVG(e.effort) AS effort,
+             AVG(e.attacking) AS attacking,
+             AVG(e.defensive) AS defensive,
+             AVG(e.passing) AS passing,
+             AVG(e.shooting) AS shooting
+      FROM final_lineup f
+      JOIN matches m ON m.id = f.match_id
+      LEFT JOIN evaluations e ON e.match_id = f.match_id AND e.rated_id = f.user_id
+      WHERE f.user_id = ? AND m.completed_at IS NOT NULL
+      GROUP BY f.position
+    `,
+      )
+      .all(req.user.id);
+
+    const tagRows = db
+      .prepare(
+        `
+      SELECT f.position, t.tag, COUNT(*) AS count
+      FROM final_lineup f
+      JOIN matches m ON m.id = f.match_id
+      JOIN evaluations e ON e.match_id = f.match_id AND e.rated_id = f.user_id
+      JOIN evaluation_tags t ON t.evaluation_id = e.id
+      WHERE f.user_id = ? AND m.completed_at IS NOT NULL
+      GROUP BY f.position, t.tag
+      ORDER BY count DESC, t.tag ASC
+    `,
+      )
+      .all(req.user.id);
+
+    const tagsByPosition = new Map();
+    for (const row of tagRows) {
+      if (!tagsByPosition.has(row.position))
+        tagsByPosition.set(row.position, []);
+      tagsByPosition.get(row.position).push({ tag: row.tag, count: row.count });
+    }
+
+    const positionStats = statRows
+      .sort(
+        (a, b) =>
+          positionOrder.indexOf(a.position) - positionOrder.indexOf(b.position),
+      )
+      .map((row) => ({
+        position: row.position,
+        appearances: row.appearances,
+        averages: {
+          effort: roundAverage(row.effort),
+          attacking: roundAverage(row.attacking),
+          defensive: roundAverage(row.defensive),
+          passing: roundAverage(row.passing),
+          shooting: roundAverage(row.shooting),
+        },
+        tags: tagsByPosition.get(row.position) || [],
+      }));
+
+    const completedMatches = db
+      .prepare(
+        `
+      SELECT m.id, m.match_date AS date, m.match_time AS time, m.venue,
+             m.completed_at AS completedAt, f.team, f.position,
+             (m.organizer_id = ?) AS isOrganizer
+      FROM matches m
+      LEFT JOIN final_lineup f ON f.match_id = m.id AND f.user_id = ?
+      WHERE m.completed_at IS NOT NULL AND (f.user_id IS NOT NULL OR m.organizer_id = ?)
+      ORDER BY m.match_date DESC, m.match_time DESC, m.id DESC
+    `,
+      )
+      .all(req.user.id, req.user.id, req.user.id)
+      .map((row) => ({
+        ...row,
+        isOrganizer: Boolean(row.isOrganizer),
+      }));
+
+    res.json({ positionStats, matches: completedMatches });
   });
 }
 
