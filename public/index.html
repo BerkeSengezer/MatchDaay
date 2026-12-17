@@ -1,125 +1,233 @@
 <!doctype html>
 <html lang="tr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>MatchDay</title>
-  <link rel="stylesheet" href="/styles.css">
-  <script src="/app.js" defer></script>
-</head>
-<body>
-  <header class="top">
-    <div class="wrap">
-      <a class="brand" href="#matches">
-        <span class="brand-mark" aria-hidden="true">
-          <span class="brand-ball"><i></i><i></i><i></i><i></i><i></i></span>
-        </span>
-        MatchDay
-      </a>
-      <button id="logout" class="quiet" hidden>Çıkış yap</button>
-    </div>
-  </header>
-  <main class="wrap">
-    <p id="message" role="status" aria-live="polite" hidden></p>
-    <section id="access" hidden>
-      <h1>Hadi Maça</h1>
-      <div class="columns">
-        <form id="login" class="panel">
-          <h2>Giriş yap</h2>
-          <label>E-posta <input name="email" type="email" autocomplete="email" required></label>
-          <label>Parola <input name="password" type="password" autocomplete="current-password" required></label>
-          <button>Giriş yap</button>
-        </form>
-        <form id="register" class="panel">
-          <h2>Hesap oluştur</h2>
-          <label>Ad <input name="name" autocomplete="name" maxlength="80" required></label>
-          <label>E-posta <input name="email" type="email" autocomplete="email" required></label>
-          <label>Parola <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
-          <label>Birincil pozisyon <select name="primaryPosition" required data-position></select></label>
-          <label>İkincil pozisyon <select name="secondaryPosition" data-position data-optional></select></label>
-          <button>Hesap oluştur</button>
-        </form>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MatchDay</title>
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="#matches">
+          <span class="brand-mark" aria-hidden="true">
+            <span class="brand-ball"><i></i><i></i><i></i><i></i><i></i></span>
+          </span>
+          MatchDay
+        </a>
+        <nav id="nav" class="top-nav" aria-label="Ana menü" hidden>
+          <a id="nav-matches" href="#matches">Maçlarım</a>
+          <a id="nav-profile" href="#profile">Profilim</a>
+          <button id="logout" class="quiet">Çıkış yap</button>
+        </nav>
       </div>
-    </section>
-    <section id="dashboard" hidden>
-      <h1>Maçlarım</h1>
-      <ul id="list" class="match-list"></ul>
-      <div class="columns">
-        <form id="create" class="panel">
-          <h2>Maç oluştur</h2>
-          <label>Saha <input name="venue" maxlength="120" required></label>
-          <div class="columns">
-            <label>Tarih <input name="date" type="date" required></label>
-            <label>Saat <input name="time" type="time" required></label>
-          </div>
-          <label>Saha ücreti (TL, isteğe bağlı) <input name="fee" type="number" min="0" step="0.01"></label>
-          <label class="checkbox"><input name="play" type="checkbox" checked> Maçta oynayacağım</label>
-          <button>Maç oluştur</button>
-        </form>
-        <div class="stack">
-          <form id="join" class="panel">
-            <h2>Kodla katıl</h2>
-            <label>Davet kodu <input name="code" maxlength="10" required></label>
-            <button>Katıl</button>
+    </header>
+    <main class="wrap">
+      <p id="message" role="status" aria-live="polite" hidden></p>
+      <section id="access" hidden>
+        <h1>Hadi Maça</h1>
+        <div class="columns">
+          <form id="login" class="panel">
+            <h2>Giriş yap</h2>
+            <label
+              >E-posta
+              <input name="email" type="email" autocomplete="email" required
+            /></label>
+            <label
+              >Parola
+              <input
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                required
+            /></label>
+            <button>Giriş yap</button>
           </form>
-          <form id="profile" class="panel">
-            <h2>Pozisyon tercihlerim</h2>
-            <label>Birincil pozisyon <select name="primaryPosition" required data-position></select></label>
-            <label>İkincil pozisyon <select name="secondaryPosition" data-position data-optional></select></label>
-            <button class="quiet">Kaydet</button>
+          <form id="register" class="panel">
+            <h2>Hesap oluştur</h2>
+            <label
+              >Ad
+              <input name="name" autocomplete="name" maxlength="80" required
+            /></label>
+            <label
+              >E-posta
+              <input name="email" type="email" autocomplete="email" required
+            /></label>
+            <label
+              >Parola
+              <input
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                minlength="8"
+                maxlength="128"
+                required
+            /></label>
+            <label
+              >Birincil pozisyon
+              <select name="primaryPosition" required data-position></select
+            ></label>
+            <label
+              >İkincil pozisyon
+              <select
+                name="secondaryPosition"
+                data-position
+                data-optional
+              ></select
+            ></label>
+            <button>Hesap oluştur</button>
           </form>
         </div>
-      </div>
-    </section>
-    <section id="details" hidden></section>
-  </main>
-  <dialog id="remove-dialog" aria-labelledby="remove-title">
-    <form id="remove-form">
-      <h2 id="remove-title">Oyuncuyu maçtan çıkar</h2>
-      <p id="remove-description"></p>
-      <label id="replacement-label">Yerine geçecek oyuncu
-        <select id="replacement" name="replacement" required></select>
-      </label>
-      <div class="actions">
-        <button type="button" class="quiet" data-close>Vazgeç</button>
-        <button class="danger">Oyuncuyu çıkar</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog id="slot-dialog">
-    <form id="slot-form">
-      <h2 id="slot-title"></h2>
-      <p id="slot-empty" hidden>Atanabilecek onaylı oyuncu yok.</p>
-      <label id="player-label">Oyuncu <select id="player" name="player" required></select></label>
-      <div class="actions">
-        <button type="button" class="quiet" data-close>Vazgeç</button>
-        <button id="slot-save">Ata</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog id="complete-dialog">
-    <form id="complete-form">
-      <h2>Son kadroyu onayla</h2>
-      <div id="review" class="columns"></div>
-      <p>Onaydan sonra kadro kilitlenir ve katılım kapanır.</p>
-      <div class="actions">
-        <button type="button" class="quiet" data-close>Vazgeç</button>
-        <button>Maçı tamamla</button>
-      </div>
-    </form>
-  </dialog>
-  <dialog id="cancel-dialog">
-    <form id="cancel-form">
-      <h2>Maçı iptal et</h2>
-      <p id="cancel-description">Bu maçta katılım ve kadro düzenleme kapanacak.</p>
-      <label>Onaylamak için İPTAL yazın
-        <input name="confirmation" required autocomplete="off" spellcheck="false" aria-describedby="cancel-description">
-      </label>
-      <div class="actions">
-        <button type="button" class="quiet" data-close>Vazgeç</button>
-        <button class="danger">Maçı iptal et</button>
-      </div>
-    </form>
-  </dialog>
-</body>
+      </section>
+      <section id="dashboard" hidden>
+        <h1>Maçlarım</h1>
+        <ul id="list" class="match-list"></ul>
+        <div class="columns">
+          <form id="create" class="panel">
+            <h2>Maç oluştur</h2>
+            <label>Saha <input name="venue" maxlength="120" required /></label>
+            <div class="columns">
+              <label>Tarih <input name="date" type="date" required /></label>
+              <label>Saat <input name="time" type="time" required /></label>
+            </div>
+            <label
+              >Saha ücreti (TL, isteğe bağlı)
+              <input name="fee" type="number" min="0" step="0.01"
+            /></label>
+            <label class="checkbox"
+              ><input name="play" type="checkbox" checked /> Maçta
+              oynayacağım</label
+            >
+            <button>Maç oluştur</button>
+          </form>
+          <div class="stack">
+            <form id="join" class="panel">
+              <h2>Kodla katıl</h2>
+              <label
+                >Davet kodu <input name="code" maxlength="10" required
+              /></label>
+              <button>Katıl</button>
+            </form>
+            <section class="panel stack">
+              <h2>Profil ve maç geçmişi</h2>
+              <p id="completed-summary" class="muted"></p>
+              <a class="button-link" href="#profile"
+                >Profili ve istatistikleri aç</a
+              >
+            </section>
+          </div>
+        </div>
+      </section>
+      <section id="profile-page" class="stack" hidden>
+        <div class="match-head">
+          <div>
+            <h1 id="profile-name">Profilim</h1>
+            <p id="profile-meta" class="muted"></p>
+          </div>
+          <a href="#matches">← Maçlarım</a>
+        </div>
+        <div class="columns">
+          <form id="profile" class="panel">
+            <h2>Pozisyon tercihlerim</h2>
+            <p class="muted">
+              Tercihini değiştirmen geçmiş maçlardaki kayıtlı pozisyonlarını
+              etkilemez.
+            </p>
+            <label
+              >Birincil pozisyon
+              <select name="primaryPosition" required data-position></select
+            ></label>
+            <label
+              >İkincil pozisyon
+              <select
+                name="secondaryPosition"
+                data-position
+                data-optional
+              ></select
+            ></label>
+            <button class="quiet">Kaydet</button>
+          </form>
+          <section class="panel stack">
+            <h2>Maç geçmişi</h2>
+            <p class="muted">
+              Tamamlanan maçın kayıtlı dizilişini ve toplu sonuçlarını görmek
+              için maça tıkla.
+            </p>
+            <ul id="history-list" class="match-list"></ul>
+          </section>
+        </div>
+        <section class="panel stack">
+          <h2>Oynanan pozisyona göre istatistikler</h2>
+          <p class="muted">
+            Ortalamalar yalnızca girilen puanlardan hesaplanır; puan alınmayan
+            maçlar da maç sayısına eklenir.
+          </p>
+          <div id="position-stats" class="columns"></div>
+        </section>
+      </section>
+      <section id="details" hidden></section>
+    </main>
+    <dialog id="remove-dialog" aria-labelledby="remove-title">
+      <form id="remove-form">
+        <h2 id="remove-title">Oyuncuyu maçtan çıkar</h2>
+        <p id="remove-description"></p>
+        <label id="replacement-label"
+          >Yerine geçecek oyuncu
+          <select id="replacement" name="replacement" required></select>
+        </label>
+        <div class="actions">
+          <button type="button" class="quiet" data-close>Vazgeç</button>
+          <button class="danger">Oyuncuyu çıkar</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="slot-dialog">
+      <form id="slot-form">
+        <h2 id="slot-title"></h2>
+        <p id="slot-empty" hidden>Atanabilecek onaylı oyuncu yok.</p>
+        <label id="player-label"
+          >Oyuncu
+          <select id="player" name="player" required></select
+        ></label>
+        <div class="actions">
+          <button type="button" class="quiet" data-close>Vazgeç</button>
+          <button id="slot-save">Ata</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="complete-dialog">
+      <form id="complete-form">
+        <h2>Son kadroyu onayla</h2>
+        <div id="review" class="columns"></div>
+        <p>Onaydan sonra kadro kilitlenir ve katılım kapanır.</p>
+        <div class="actions">
+          <button type="button" class="quiet" data-close>Vazgeç</button>
+          <button>Maçı tamamla</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="cancel-dialog">
+      <form id="cancel-form">
+        <h2>Maçı iptal et</h2>
+        <p id="cancel-description">
+          Bu maçta katılım ve kadro düzenleme kapanacak.
+        </p>
+        <label
+          >Onaylamak için İPTAL yazın
+          <input
+            name="confirmation"
+            required
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="cancel-description"
+          />
+        </label>
+        <div class="actions">
+          <button type="button" class="quiet" data-close>Vazgeç</button>
+          <button class="danger">Maçı iptal et</button>
+        </div>
+      </form>
+    </dialog>
+  </body>
 </html>
