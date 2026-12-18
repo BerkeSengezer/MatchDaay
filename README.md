@@ -2,6 +2,8 @@
 
 A 7v7 football match coordination, lineup management, and post-match player evaluation app built with Node.js 24, built-in `node:sqlite`, Express 5, and vanilla HTML/CSS/JavaScript.
 
+GitHub repository: https://github.com/BerkeSengezer/MatchDaay
+
 ## Setup and Running
 
 Requires **Node.js 24**. Run the following commands in the project directory:
